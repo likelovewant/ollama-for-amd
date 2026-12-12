@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/ollama/ollama/api"
+	"github.com/ollama/ollama/types/model"
 )
 
 const (
@@ -70,7 +71,15 @@ func glimmerReasoningStrength(think *api.ThinkValue) string {
 		return "none"
 	}
 	if think.IsString() {
-		return think.String()
+		// Untrained tier names map onto the trained strengths.
+		switch strength := think.String(); strength {
+		case "minimal":
+			return "low"
+		case "xhigh", "ultra":
+			return "max"
+		default:
+			return strength
+		}
 	}
 	return "high"
 }
@@ -118,7 +127,7 @@ func glimmerJSON(v any) (string, error) {
 	if err := encoder.Encode(v); err != nil {
 		return "", err
 	}
-	return string(addJSONSpaces(bytes.TrimSuffix(buf.Bytes(), []byte("\n")))), nil
+	return string(AddJSONSpaces(bytes.TrimSuffix(buf.Bytes(), []byte("\n")))), nil
 }
 
 func writeGlimmerToolDefinitions(sb *strings.Builder, tools []api.Tool) error {
@@ -365,4 +374,12 @@ func (r *GlimmerRenderer) Render(messages []api.Message, tools []api.Tool, think
 	sb.WriteString(glimmerStart)
 	sb.WriteString("assistant")
 	return sb.String(), nil
+}
+
+func (r *GlimmerRenderer) Thinking() *model.Thinking {
+	return &model.Thinking{
+		Values:   []any{false, "none", "minimal", "low", "medium", "high", "xhigh", "ultra", "max"},
+		Default:  "high",
+		Disabled: []string{"none"},
+	}
 }
